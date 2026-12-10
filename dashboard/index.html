@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="dot"></span><span class="brand-name">TOKEN&nbsp;RADAR</span><span class="brand-tag">v1</span></div>
+    <p class="tagline">Protocols with no token on record, ranked by what a token would be worth if the record holds.</p>
+    <nav class="views" aria-label="Token status">
+      <button type="button" id="view-pre" class="view active" aria-pressed="true">Pre-token</button>
+      <button type="button" id="view-all" class="view" aria-pressed="false">All protocols</button>
+    </nav>
+    <dl class="stats">
+      <div><dt>Snapshot</dt><dd id="stat-asof">—</dd></div>
+      <div><dt>Watchlist covered</dt><dd id="stat-watch">—</dd></div>
+      <div><dt>Pre-token rows</dt><dd id="stat-rows">—</dd></div>
+      <div><dt>Watchlist floor</dt><dd id="stat-floor">—</dd></div>
+      <div><dt>Top implied value</dt><dd id="stat-top">—</dd></div>
+      <div><dt>Live tokens set aside</dt><dd id="stat-live">—</dd></div>
+    </dl>
+    <section class="model-card" aria-label="How the ranking works">
+      <h2>How the rank is built</h2>
+      <p class="formula">implied = TVL × peer × growth × maturity × breadth</p>
+      <p>Peer is the category&rsquo;s live median market-cap-per-TVL dollar. Growth follows the 7-day TVL change, maturity follows how long the protocol has run with no token, breadth rewards running on more chains. No name is special-cased; one function scores every row.</p>
+      <p class="fine">Implied value is the entry&rsquo;s own model, not a price and not a promise that a token comes.</p>
+    </section>
+  </aside>
+
+  <main class="main">
+    <header class="bar">
+      <div>
+        <h1 id="board-title">Pre-token board</h1>
+        <p class="sub" id="board-sub">Strongest implied value first. Select a row for its model breakdown and farm plan.</p>
+      </div>
+      <div class="filters">
+        <label class="field"><span>Search</span>
+          <input type="search" id="q" placeholder="Name, category or chain" aria-label="Search the board">
+        </label>
+        <label class="field"><span>Category</span>
+          <select id="category" aria-label="Filter by category"><option value="all">All categories</option></select>
+        </label>
+        <label class="field"><span>Chain</span>
+          <select id="chain" aria-label="Filter by chain"><option value="all">All chains</option></select>
+        </label>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="Ranked board">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" data-sort="rank">Rank <span class="arrow" data-arrow="rank"></span></button></th>
+              <th scope="col"><button type="button" data-sort="name">Protocol <span class="arrow" data-arrow="name"></span></button></th>
+              <th scope="col"><button type="button" data-sort="tvl">TVL <span class="arrow" data-arrow="tvl"></span></button></th>
+              <th scope="col"><button type="button" data-sort="growth">7d <span class="arrow" data-arrow="growth"></span></button></th>
+              <th scope="col">No-token age</th>
+              <th scope="col"><button type="button" data-sort="implied">Implied value <span class="arrow" data-arrow="implied"></span></button></th>
+              <th scope="col">Token</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>
+          <h2>No protocol matches that filter</h2>
+          <p>Clear the search or pick another category or chain.</p>
+          <button type="button" class="btn" id="clear">Clear filters</button>
+        </div>
+      </div>
+      <footer class="pager">
+        <span id="count" class="sub"></span>
+        <span class="pages">
+          <button type="button" class="btn" id="prev">← Prev</button>
+          <span id="pageinfo" class="sub"></span>
+          <button type="button" class="btn" id="next">Next →</button>
+        </span>
+      </footer>
+    </section>
+    <p class="foot">Values come from the sealed snapshot. A protocol is shown as having no token only because its record carries none — the record is not proof it has none.</p>
+  </main>
+
+  <aside class="detail" id="detail" aria-label="Protocol detail" hidden>
+    <div class="detail-inner" id="detail-inner"></div>
+  </aside>
+</div>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

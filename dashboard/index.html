@@ -50,9 +50,11 @@
       </div>
     </header>
 
+    <section class="top-cards" id="top3" aria-label="Top three by implied value"></section>
     <section class="panel" aria-label="Ranked board">
       <div class="table-wrap">
         <table>
+          <colgroup><col class="c-rank"><col class="c-name"><col class="c-num"><col class="c-num"><col class="c-age"><col class="c-implied"><col class="c-token"></colgroup>
           <thead>
             <tr>
               <th scope="col"><button type="button" data-sort="rank">Rank <span class="arrow" data-arrow="rank"></span></button></th>
@@ -60,7 +62,7 @@
               <th scope="col"><button type="button" data-sort="tvl">TVL <span class="arrow" data-arrow="tvl"></span></button></th>
               <th scope="col"><button type="button" data-sort="growth">7d <span class="arrow" data-arrow="growth"></span></button></th>
               <th scope="col">No-token age</th>
-              <th scope="col"><button type="button" data-sort="implied">Implied value <span class="arrow" data-arrow="implied"></span></button></th>
+              <th scope="col"><button type="button" data-sort="implied">Implied value <span class="arrow" data-arrow="implied"></span></button> <span class="scale-note">log bars</span></th>
               <th scope="col">Token</th>
             </tr>
           </thead>

@@ -131,16 +131,30 @@
     return chains.slice(0, 2).join(', ') + ' +' + (chains.length - 2) + ' more';
   }
 
-  function rowHtml(r, maxImplied) {
+  // Bar widths use a log scale: the board spans $569M down to $329K, so a
+  // linear bar makes ranks 4-200 look identical. Log widths stay monotone
+  // in rank and keep the distribution visible; the numbers never change.
+  function barWidth(v, minImplied, maxImplied) {
+    if (!v || v <= 0) return 3;
+    if (maxImplied <= minImplied) return 100;
+    var w = (Math.log10(v) - Math.log10(minImplied)) / (Math.log10(maxImplied) - Math.log10(minImplied)) * 100;
+    return Math.max(3, Math.round(w));
+  }
+
+  function rowHtml(r, minImplied, maxImplied) {
     var growth = r.change_7d === null ? 'n/a' : fmtPct(r.change_7d);
     var growthClass = r.change_7d === null ? '' : r.change_7d >= 0 ? 'pos' : 'neg';
     var rankCell = r.live
       ? '<span class="pill live">live</span>'
       : '<span class="rank">' + r.rank + '</span>';
+    // The multiple after the value is the whole model in one number
+    // (implied / TVL = peer x growth x maturity x breadth): it shows why a
+    // smaller-TVL row can outrank a bigger one, e.g. rank 6 over rank 7.
     var impliedCell = r.live
       ? '<span class="num">' + fmtUsd(r.mcap_usd) + '</span> <span class="sub">mcap</span>'
-      : '<span class="bar-track"><span class="bar-fill" style="width:' + Math.max(3, Math.round((r.implied_value_usd / maxImplied) * 100)) + '%"></span></span>' +
-        '<span class="num">' + fmtUsd(r.implied_value_usd) + '</span>';
+      : '<span class="bar-track"><span class="bar-fill" style="width:' + barWidth(r.implied_value_usd, minImplied, maxImplied) + '%"></span></span>' +
+        '<span class="num">' + fmtUsd(r.implied_value_usd) + '</span>' +
+        '<span class="mult">×' + (r.implied_value_usd / r.tvl_usd).toFixed(2) + '</span>';
     var topClass = !r.live && r.rank <= 3 ? ' class="top' + r.rank + '"' : '';
     return '<tr data-slug="' + esc(r.slug) + '"' + topClass +
       (state.selected === r.slug ? ' class="selected"' : '') + ' tabindex="0">' +
@@ -154,14 +168,30 @@
       '</tr>';
   }
 
+  function renderTop3() {
+    var el = document.getElementById('top3');
+    if (!el) return;
+    el.innerHTML = DATA.rows.slice(0, 3).map(function (r) {
+      var g = r.change_7d === null ? 'n/a' : fmtPct(r.change_7d);
+      return '<article class="top-card"><span class="top-card-rank">#' + r.rank + '</span>' +
+        '<b>' + esc(r.name) + '</b>' +
+        '<span class="num top-card-val">' + fmtUsd(r.implied_value_usd) + '</span>' +
+        '<span class="sub">TVL ' + fmtUsd(r.tvl_usd) + ' · 7d ' + g + '</span></article>';
+    }).join('');
+  }
+
   function render() {
     var list = sorted(filtered());
     var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
     if (state.page > pages) state.page = pages;
     var start = (state.page - 1) * PAGE_SIZE;
     var pageRows = list.slice(start, start + PAGE_SIZE);
-    var maxImplied = 1;
-    list.forEach(function (r) { if (r.implied_value_usd && r.implied_value_usd > maxImplied) maxImplied = r.implied_value_usd; });
+    var maxImplied = 1, minImplied = Infinity;
+    list.forEach(function (r) {
+      if (r.implied_value_usd && r.implied_value_usd > maxImplied) maxImplied = r.implied_value_usd;
+      if (r.implied_value_usd && r.implied_value_usd < minImplied) minImplied = r.implied_value_usd;
+    });
+    if (!isFinite(minImplied)) minImplied = maxImplied;
 
     document.getElementById('board-title').textContent =
       state.status === 'pre' ? 'Pre-token board' : 'All protocols';
@@ -172,7 +202,7 @@
       el.textContent = state.sort === el.getAttribute('data-arrow') ? (state.dir < 0 ? '↓' : '↑') : '';
     });
     document.getElementById('empty').hidden = list.length !== 0;
-    tbody.innerHTML = pageRows.map(function (r) { return rowHtml(r, maxImplied); }).join('');
+    tbody.innerHTML = pageRows.map(function (r) { return rowHtml(r, minImplied, maxImplied); }).join('');
     document.getElementById('count').textContent = list.length === 0
       ? '0 rows'
       : (start + 1) + '–' + Math.min(start + PAGE_SIZE, list.length) + ' of ' + list.length + ' rows';
@@ -224,7 +254,13 @@
     var recomputed = impliedOf(found, DATA.model);
     var match = recomputed === found.implied_value_usd;
     var steps = farmPlan(found);
-    var chains = (found.chains || []).join(', ') || 'an unnamed chain';
+    // Detail header shows at most 3 chains, like the table, so the chain
+    // list never eats the farm plan's vertical space.
+    var dc = (found.chains || []).slice();
+    var chains = dc.length <= 3 ? dc.join(', ') : dc.slice(0, 3).join(', ') + ' +' + (dc.length - 3) + ' more';
+    if (!chains) chains = 'an unnamed chain';
+    // Listed date folds into the age cell: same fact, one cell instead of two.
+    var ageText = fmtAge(found.age_days) + (found.listed_at ? ' · since ' + found.listed_at : '');
     inner.innerHTML =
       '<div class="detail-head"><div><span class="rankline">RANK ' + found.rank + ' OF ' + DATA.board_size + '</span>' +
       '<h2>' + esc(found.name) + '</h2>' +
@@ -233,8 +269,7 @@
       '<div class="kv">' +
       '<div><span>TVL</span><b>' + fmtUsd(found.tvl_usd) + '</b></div>' +
       '<div><span>7-day growth</span><b class="' + (found.change_7d !== null && found.change_7d >= 0 ? 'pos' : 'neg') + '">' + fmtPct(found.change_7d) + '</b></div>' +
-      '<div><span>No-token age</span><b>' + fmtAge(found.age_days) + '</b></div>' +
-      '<div><span>Listed</span><b>' + esc(found.listed_at || 'unknown') + '</b></div>' +
+      '<div><span>No-token age</span><b>' + esc(ageText) + '</b></div>' +
       '<div class="wide"><span>Implied value</span><b>' + fmtUsd(found.implied_value_usd) + '</b></div>' +
       '</div>' +
       '<h3>How the number is built</h3>' +
@@ -329,6 +364,7 @@
 
   fillOptions();
   renderStats();
+  renderTop3();
   readHash();
   render();
   if (state.selected) openDetail(state.selected);

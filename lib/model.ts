@@ -431,7 +431,16 @@ function weeklyAction(p: SnapshotProtocol): string {
   if (c.includes('yield')) return 'a harvest, a re-deposit, or a vault switch';
   if (c.includes('rwa')) return 'a mint, a redemption, or a secondary-market trade';
   if (c.includes('insurance')) return 'a cover renewal or a claim check';
-  if (c.includes('payment')) return 'one payment or a top-up';
+  if (c.includes('payment') || c.includes('card')) return 'one payment or a top-up';
+  if (c.includes('curator')) return 'a vault top-up, a withdrawal-and-redeposit, or a strategy vote';
+  if (c.includes('allocator')) return 'a vault top-up, a rebalance into a second vault, or a withdrawal-and-redeposit';
+  if (c.includes('basis')) return 'a basis-position top-up, a funding-rate check, or a partial unwind-and-reopen';
+  if (c.includes('stable')) return 'a mint, a redemption, or a transfer of the stable asset';
+  if (c.includes('btc')) return 'a wrap, an unwrap, or a transfer of the wrapped BTC';
+  if (c.includes('farm')) return 'a harvest, a compound, or a top-up of the farm position';
+  if (c.includes('cedefi')) return 'a deposit, a withdrawal, or a yield claim';
+  if (c.includes('governance')) return 'a governance vote, a delegation change, or a rewards claim';
+  if (c.includes('chain')) return 'a transaction on the chain itself, such as a transfer or a contract call';
   return 'a deposit, a swap, or a governance vote';
 }
 

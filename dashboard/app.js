@@ -97,6 +97,12 @@
       else { av = num(a.rank, 1e9); bv = num(b.rank, 1e9); }
       if (av < bv) return -dir;
       if (av > bv) return dir;
+      // Rank order puts live rows last (rank null); among themselves they
+      // follow the subtitle's promise and sort by market cap, largest first.
+      if (key === 'rank' && a.live && b.live) {
+        var am = num(a.mcap_usd, -1), bm = num(b.mcap_usd, -1);
+        if (am !== bm) return bm - am;
+      }
       return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
     });
   }
@@ -155,9 +161,11 @@
       : '<span class="bar-track"><span class="bar-fill" style="width:' + barWidth(r.implied_value_usd, minImplied, maxImplied) + '%"></span></span>' +
         '<span class="num">' + fmtUsd(r.implied_value_usd) + '</span>' +
         '<span class="mult">×' + (r.implied_value_usd / r.tvl_usd).toFixed(2) + '</span>';
-    var topClass = !r.live && r.rank <= 3 ? ' class="top' + r.rank + '"' : '';
-    return '<tr data-slug="' + esc(r.slug) + '"' + topClass +
-      (state.selected === r.slug ? ' class="selected"' : '') + ' tabindex="0">' +
+    var rowClasses = [];
+    if (!r.live && r.rank <= 3) rowClasses.push('top' + r.rank);
+    if (state.selected === r.slug) rowClasses.push('selected');
+    return '<tr data-slug="' + esc(r.slug) + '"' +
+      (rowClasses.length ? ' class="' + rowClasses.join(' ') + '"' : '') + ' tabindex="0">' +
       '<td>' + rankCell + '</td>' +
       '<td><span class="name"><b>' + esc(r.name) + '</b><span>' + esc(r.category || 'Other') + ' · ' + esc(chainLabel(r)) + '</span></span></td>' +
       '<td class="num">' + fmtUsd(r.tvl_usd) + '</td>' +
@@ -168,15 +176,29 @@
       '</tr>';
   }
 
+  // The Top 3 cards summarize the unfiltered pre-token board only. Under a
+  // search, category or chain filter — or in the All protocols view — the
+  // global top three would sit above rows they do not belong to (a filtered
+  // view once showed a #3 card for a protocol absent from the results), so
+  // the cards hide and the subtitle carries the match count instead.
+  function filterActive() {
+    return state.status !== 'pre' || state.q.trim() !== '' ||
+      state.category !== 'all' || state.chain !== 'all';
+  }
+
   function renderTop3() {
     var el = document.getElementById('top3');
     if (!el) return;
+    el.hidden = filterActive();
+    if (el.hidden) { el.innerHTML = ''; return; }
     el.innerHTML = DATA.rows.slice(0, 3).map(function (r) {
       var g = r.change_7d === null ? 'n/a' : fmtPct(r.change_7d);
+      var mult = '×' + (r.implied_value_usd / r.tvl_usd).toFixed(2);
       return '<article class="top-card"><span class="top-card-rank">#' + r.rank + '</span>' +
         '<b>' + esc(r.name) + '</b>' +
         '<span class="num top-card-val">' + fmtUsd(r.implied_value_usd) + '</span>' +
-        '<span class="sub">TVL ' + fmtUsd(r.tvl_usd) + ' · 7d ' + g + '</span></article>';
+        '<span class="sub">' + esc(r.category || 'Other') + ' · ' + mult + ' of TVL · ' +
+        fmtAge(r.age_days) + ' no-token · TVL ' + fmtUsd(r.tvl_usd) + ' · 7d ' + g + '</span></article>';
     }).join('');
   }
 
@@ -195,9 +217,21 @@
 
     document.getElementById('board-title').textContent =
       state.status === 'pre' ? 'Pre-token board' : 'All protocols';
-    document.getElementById('board-sub').textContent = state.status === 'pre'
-      ? 'Strongest implied value first. Select a row for its model breakdown and farm plan.'
-      : 'Pre-token rows ranked by implied value, then live-token protocols by market cap. Select any row for its detail view.';
+    var sub;
+    if (state.q.trim() !== '' || state.category !== 'all' || state.chain !== 'all') {
+      var parts = [];
+      if (state.chain !== 'all') parts.push('chain ' + state.chain);
+      if (state.category !== 'all') parts.push('category ' + state.category);
+      if (state.q.trim() !== '') parts.push('search “' + state.q.trim() + '”');
+      sub = list.length + ' of ' + allRows().length + ' rows match ' + parts.join(' + ') +
+        '. Select a row for its model breakdown and farm plan.';
+    } else if (state.status === 'pre') {
+      sub = 'Strongest implied value first. Select a row for its model breakdown and farm plan.';
+    } else {
+      sub = 'Pre-token rows ranked by implied value, then live-token protocols by market cap. Select any row for its detail view.';
+    }
+    document.getElementById('board-sub').textContent = sub;
+    renderTop3();
     document.querySelectorAll('[data-arrow]').forEach(function (el) {
       el.textContent = state.sort === el.getAttribute('data-arrow') ? (state.dir < 0 ? '↓' : '↑') : '';
     });
